@@ -1,0 +1,18 @@
+# Progress Checklist — Shelfmark
+
+Each slice follows the loop: **PLAN -> BUILD -> VERIFY -> CRITIQUE -> FIX -> COMMIT**.
+
+- [x] **Slice 0 (Phase 0)**: Planning, Design System, Data Schema, Firestore/Storage Rules, and Emulator Rules Unit Tests
+- [ ] **Slice 1**: App Scaffold, Design Tokens, Chrome Web Store Layout Shell, Firebase Auth (Google + Email Link) & Emulator Seed
+- [ ] **Slice 2**: Home Storefront & Explore (`/` & `/explore`), Featured Carousel, Discovery Rows, Link Cards, Detail Drawer/Page (`/l/[id]`)
+- [ ] **Slice 3**: Paste-Anywhere Optimistic URL Ingestion, Duplicate Detection, SSRF-Safe Fetcher & Storage Icon Caching
+- [ ] **Slice 4**: Personal Library (`/library`), Instant Search (`/`), Keyboard Shortcuts (`N`), Filtering & Bulk Actions with Undo
+- [ ] **Slice 5**: Collections (`/collections`, `/collections/[id]`) & Public Collection Pages (`/c/[slug]`, OG Images, Save to Library)
+- [ ] **Slice 6**: Final Hardening, Lighthouse Mobile Audit, Multi-Viewport/Theme Visual Review, `README.md`, `SECURITY.md`, Launch Checklist & Final Report
+
+---
+
+## Loop Memory & Notes
+- *2026-12-08 (Slice 0)*: Phase 0 complete. Created `DECISIONS.md`, `PLAN.md`, `DESIGN.md`, `DATA.md`, `firestore.rules`, `storage.rules`, `firestore.indexes.json`, `firebase.json`, `.firebaserc`, `.env.example`, `.env.local` (gitignored), `scripts/with-emulators.mjs`, and emulator rules tests (`tests/rules/firestore.rules.test.ts` + `tests/rules/storage.rules.test.ts`).
+  - **What I learned**: (1) Firestore rules `list.join(',')` coerces non-strings to strings, so explicit `val[i] is string` checks are required; (2) unrolling nested helper calls on 20-item arrays during `update` hit Firestore's 1000-expression AST limit until simplified with `diff().affectedKeys()` and inline index checks; (3) Windows workspace path spaces require spawning `node` directly (`shell: false`) in `with-emulators.mjs`.
+  - **Next (Slice 1)**: Install Next.js App Router, Tailwind CSS, Radix UI primitives, `lucide-react`, `firebase-admin`, ESLint, Prettier, Playwright; scaffold design tokens in `globals.css`, responsive Chrome Web Store layout shell (top bar, pill search, account menu, collapsible left rail), Firebase client + Admin SDK + App Check wiring, Google + Email Link auth, and deterministic emulator seed script.

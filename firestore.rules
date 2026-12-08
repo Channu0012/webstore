@@ -1,0 +1,279 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function isNonEmptyString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    function isHexColor(val) {
+      return val is string && val.matches('^#[0-9A-Fa-f]{6}$');
+    }
+
+    function isHttpUrl(val, maxLen) {
+      return val is string
+        && val.size() >= 8
+        && val.size() <= maxLen
+        && val.matches('^https?://.*');
+    }
+
+    // Validates list of non-empty strings up to max length without blowing AST budget.
+    function isTagList(val) {
+      return val is list
+        && val.size() <= 10
+        && !val.hasAny([''])
+        && (val.size() < 1 || (val[0] is string && val[0].size() <= 32))
+        && (val.size() < 2 || (val[1] is string && val[1].size() <= 32))
+        && (val.size() < 3 || (val[2] is string && val[2].size() <= 32))
+        && (val.size() < 4 || (val[3] is string && val[3].size() <= 32))
+        && (val.size() < 5 || (val[4] is string && val[4].size() <= 32))
+        && (val.size() < 6 || (val[5] is string && val[5].size() <= 32))
+        && (val.size() < 7 || (val[6] is string && val[6].size() <= 32))
+        && (val.size() < 8 || (val[7] is string && val[7].size() <= 32))
+        && (val.size() < 9 || (val[8] is string && val[8].size() <= 32))
+        && (val.size() < 10 || (val[9] is string && val[9].size() <= 32));
+    }
+
+    function isCollectionIdList(val) {
+      return val is list
+        && val.size() <= 20
+        && !val.hasAny([''])
+        && (val.size() == 0 || val.join(',').size() <= 2580)
+        && (val.size() < 1 || val[0] is string)
+        && (val.size() < 2 || val[1] is string)
+        && (val.size() < 3 || val[2] is string)
+        && (val.size() < 4 || val[3] is string)
+        && (val.size() < 5 || val[4] is string)
+        && (val.size() < 6 || val[5] is string)
+        && (val.size() < 7 || val[6] is string)
+        && (val.size() < 8 || val[7] is string)
+        && (val.size() < 9 || val[8] is string)
+        && (val.size() < 10 || val[9] is string)
+        && (val.size() < 11 || val[10] is string)
+        && (val.size() < 12 || val[11] is string)
+        && (val.size() < 13 || val[12] is string)
+        && (val.size() < 14 || val[13] is string)
+        && (val.size() < 15 || val[14] is string)
+        && (val.size() < 16 || val[15] is string)
+        && (val.size() < 17 || val[16] is string)
+        && (val.size() < 18 || val[17] is string)
+        && (val.size() < 19 || val[18] is string)
+        && (val.size() < 20 || val[19] is string);
+    }
+
+    function isUrlList4(val) {
+      return val is list
+        && val.size() <= 4
+        && (val.size() < 1 || isHttpUrl(val[0], 1024))
+        && (val.size() < 2 || isHttpUrl(val[1], 1024))
+        && (val.size() < 3 || isHttpUrl(val[2], 1024))
+        && (val.size() < 4 || isHttpUrl(val[3], 1024));
+    }
+
+    function validCategory(val) {
+      return val in ['devtools', 'design', 'ai', 'docs', 'productivity', 'media', 'other'];
+    }
+
+    function validVisibility(val) {
+      return val in ['private', 'public'];
+    }
+
+    // -------------------------------------------------------------------------
+    // users/{uid} — strictly owner-only
+    // -------------------------------------------------------------------------
+    match /users/{uid} {
+      function validUserFields(data) {
+        return data.keys().hasOnly([
+            'uid', 'displayName', 'handle', 'email', 'photoURL',
+            'themePreference', 'createdAt', 'updatedAt'
+          ])
+          && data.uid == uid
+          && isNonEmptyString(data.displayName, 1, 80)
+          && (data.handle == null || (data.handle is string && data.handle.matches('^[a-z0-9-]{3,30}$')))
+          && isOptionalString(data.email, 254)
+          && (data.photoURL == null || isHttpUrl(data.photoURL, 1024))
+          && data.themePreference in ['system', 'light', 'dark']
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && validUserFields(request.resource.data);
+      allow update: if isOwner(uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && validUserFields(request.resource.data);
+      allow delete: if isOwner(uid);
+
+      // Private per-user link notes (never exposed publicly)
+      match /linkNotes/{linkId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['note', 'updatedAt'])
+          && request.resource.data.note is string
+          && request.resource.data.note.size() <= 1000
+          && request.resource.data.updatedAt is timestamp;
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // links/{linkId} — owner-only when private; public read when public
+    // -------------------------------------------------------------------------
+    match /links/{linkId} {
+      function validLinkFields(data) {
+        return data.keys().hasOnly([
+            'ownerId', 'url', 'normalizedUrl', 'urlHash', 'domain',
+            'title', 'description', 'iconUrl', 'iconStoragePath', 'ogImageUrl',
+            'fallbackColor', 'status', 'fetchError', 'visibility', 'category',
+            'collectionIds', 'tags', 'saveCount', 'createdAt', 'updatedAt', 'fetchedAt'
+          ])
+          && isNonEmptyString(data.ownerId, 1, 128)
+          && isHttpUrl(data.url, 2048)
+          && isHttpUrl(data.normalizedUrl, 2048)
+          && data.urlHash is string && data.urlHash.matches('^[a-f0-9]{64}$')
+          && isNonEmptyString(data.domain, 1, 253)
+          && data.title is string && data.title.size() <= 200
+          && data.description is string && data.description.size() <= 600
+          && (data.iconUrl == null || isHttpUrl(data.iconUrl, 1024))
+          && isOptionalString(data.iconStoragePath, 256)
+          && (data.ogImageUrl == null || isHttpUrl(data.ogImageUrl, 2048))
+          && isHexColor(data.fallbackColor)
+          && data.status in ['pending', 'ready', 'error']
+          && isOptionalString(data.fetchError, 300)
+          && validVisibility(data.visibility)
+          && validCategory(data.category)
+          && isCollectionIdList(data.collectionIds)
+          && isTagList(data.tags)
+          && data.saveCount is int && data.saveCount >= 0
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp
+          && (data.fetchedAt == null || data.fetchedAt is timestamp);
+      }
+
+      allow read: if resource.data.visibility == 'public' || isOwner(resource.data.ownerId);
+
+      // Clients create optimistic pending links with no spoofed fetched metadata or saveCount
+      allow create: if isSignedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.saveCount == 0
+        && request.resource.data.status == 'pending'
+        && request.resource.data.iconUrl == null
+        && request.resource.data.iconStoragePath == null
+        && request.resource.data.ogImageUrl == null
+        && request.resource.data.fetchedAt == null
+        && request.resource.data.fetchError == null
+        && validLinkFields(request.resource.data);
+
+      // Owners can edit title/description/tags/category/collections/visibility or reset to pending for retry;
+      // server Admin SDK exclusively populates iconUrl, iconStoragePath, ogImageUrl, fetchedAt, status='ready', saveCount
+      allow update: if isOwner(resource.data.ownerId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'ownerId', 'createdAt', 'urlHash', 'saveCount',
+          'iconUrl', 'iconStoragePath', 'ogImageUrl', 'fetchedAt'
+        ])
+        && (request.resource.data.status == resource.data.status || request.resource.data.status == 'pending')
+        && validLinkFields(request.resource.data);
+
+      allow delete: if isOwner(resource.data.ownerId);
+    }
+
+    // -------------------------------------------------------------------------
+    // collections/{collectionId} — owner-only private; public read when public
+    // -------------------------------------------------------------------------
+    match /collections/{collectionId} {
+      function validCollectionFields(data) {
+        return data.keys().hasOnly([
+            'ownerId', 'ownerDisplayName', 'title', 'description', 'slug',
+            'visibility', 'featured', 'category', 'coverColor', 'tags',
+            'linkCount', 'saveCount', 'previewIcons', 'createdAt', 'updatedAt'
+          ])
+          && isNonEmptyString(data.ownerId, 1, 128)
+          && isNonEmptyString(data.ownerDisplayName, 1, 80)
+          && isNonEmptyString(data.title, 1, 100)
+          && data.description is string && data.description.size() <= 500
+          && data.slug is string && data.slug.matches('^[a-z0-9-]{3,80}$')
+          && validVisibility(data.visibility)
+          && data.featured is bool
+          && validCategory(data.category)
+          && isHexColor(data.coverColor)
+          && isTagList(data.tags)
+          && data.linkCount is int && data.linkCount >= 0 && data.linkCount <= 500
+          && data.saveCount is int && data.saveCount >= 0
+          && isUrlList4(data.previewIcons)
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow read: if resource.data.visibility == 'public' || isOwner(resource.data.ownerId);
+
+      // Clients cannot promote their own collection to featured or inflate saveCount
+      allow create: if isSignedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.featured == false
+        && request.resource.data.saveCount == 0
+        && validCollectionFields(request.resource.data);
+
+      allow update: if isOwner(resource.data.ownerId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'ownerId', 'createdAt', 'featured', 'saveCount'
+        ])
+        && validCollectionFields(request.resource.data);
+
+      allow delete: if isOwner(resource.data.ownerId);
+    }
+
+    // -------------------------------------------------------------------------
+    // saves/{saveId} — strictly owner-only
+    // -------------------------------------------------------------------------
+    match /saves/{saveId} {
+      function validSaveFields(data) {
+        return data.keys().hasOnly([
+            'userId', 'targetType', 'targetId', 'targetOwnerId', 'copiedDocId', 'createdAt'
+          ])
+          && isNonEmptyString(data.userId, 1, 128)
+          && data.targetType in ['link', 'collection']
+          && isNonEmptyString(data.targetId, 1, 128)
+          && isNonEmptyString(data.targetOwnerId, 1, 128)
+          && isOptionalString(data.copiedDocId, 128)
+          && data.createdAt is timestamp;
+      }
+
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && saveId == (request.auth.uid + '_' + request.resource.data.targetType + '_' + request.resource.data.targetId)
+        && validSaveFields(request.resource.data);
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // rateLimits/{uid} — server-only via Firebase Admin SDK
+    // -------------------------------------------------------------------------
+    match /rateLimits/{uid} {
+      allow read, write: if false;
+    }
+
+    // Default deny for any undeclared paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

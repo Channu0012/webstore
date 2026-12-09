@@ -7,6 +7,7 @@
 ## 1. Feature Split: MVP vs v1.1
 
 ### MVP (Launch Scope — All Quality Gates Enforced)
+
 1. **Authentication & Account Menu**
    - Google OAuth sign-in and Passwordless Email Link sign-in via Firebase Auth (+ Emulator support).
    - Account menu with profile info, Light / Dark / System theme switcher, link to Personal Library & Settings, Sign Out.
@@ -39,6 +40,7 @@
    - Full keyboard navigation, visible focus rings, WCAG AA contrast in light & dark mode, `prefers-reduced-motion` support.
 
 ### v1.1 (Post-Launch Roadmap — Explicitly Out of MVP Scope)
+
 1. **Browser Extension & Bookmarklet**: 1-click save from Chrome/Firefox toolbar with active tab URL + selection note.
 2. **HTML Netscape Bookmarks Import / Export**: Bulk import from Chrome/Safari/Raindrop exports and JSON/CSV backup export.
 3. **Collaborative Shared Collections**: Multi-editor permissions (`editors[]`) with invite links.
@@ -62,33 +64,33 @@
 
 ## 3. Page & Route Map
 
-| Route | Access | Rendering | Purpose |
-|---|---|---|---|
-| `/` | Public (+ personalized row when signed in) | SSR (Admin SDK public data) + Client hydration | Storefront Home: Featured carousel, Trending, New, Your Recent |
-| `/explore` | Public | SSR + Client filtering | Category & tag directory across all public links & collections |
-| `/c/[slug]` | Public (if `visibility == 'public'`) | SSR + dynamic `generateMetadata` + OG image | Public collection page with `"Save to my library"` and share |
-| `/c/[slug]/opengraph-image` | Public | Next.js Edge/Node OG Image route | Dynamic crisp OG card preview for social sharing |
-| `/l/[id]` | Public (if public) / Owner (if private) | SSR (public) / Client (private) | Dedicated permalink version of Link Detail view |
-| `/library` | Authenticated (redirects/prompts sign-in if anon) | Client SDK (Firestore rules enforced) | Personal link library, instant search, filters, bulk actions |
-| `/collections` | Authenticated | Client SDK (Firestore rules enforced) | Manage personal private & public collections |
-| `/collections/[id]` | Owner (or public redirect) | Client SDK | Edit collection metadata, manage links, publish/unpublish |
-| `/signin` | Public | Client Auth | Google OAuth + Email Link sign-in & callback handler |
-| `/settings` | Authenticated | Client SDK | Profile display name, theme preference, account summary |
-| `/api/links/ingest` | Authenticated + App Check | Server Route Handler | SSRF-safe metadata fetch + Storage icon upload + Firestore update |
-| `/api/links/[id]/refresh` | Authenticated Owner + App Check | Server Route Handler | Manual re-fetch of metadata/icon with rate limit |
-| `/api/collections/[id]/visibility` | Authenticated Owner + App Check | Server Route Handler | Atomic slug uniqueness claim + link visibility sync |
-| `/api/saves` | Authenticated + App Check | Server Route Handler | Save/unsave public link or clone public collection to library |
-| `/api/health` | Public | Server Route Handler | Health probe returning build/emulator readiness |
+| Route                              | Access                                            | Rendering                                      | Purpose                                                           |
+| ---------------------------------- | ------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------- |
+| `/`                                | Public (+ personalized row when signed in)        | SSR (Admin SDK public data) + Client hydration | Storefront Home: Featured carousel, Trending, New, Your Recent    |
+| `/explore`                         | Public                                            | SSR + Client filtering                         | Category & tag directory across all public links & collections    |
+| `/c/[slug]`                        | Public (if `visibility == 'public'`)              | SSR + dynamic `generateMetadata` + OG image    | Public collection page with `"Save to my library"` and share      |
+| `/c/[slug]/opengraph-image`        | Public                                            | Next.js Edge/Node OG Image route               | Dynamic crisp OG card preview for social sharing                  |
+| `/l/[id]`                          | Public (if public) / Owner (if private)           | SSR (public) / Client (private)                | Dedicated permalink version of Link Detail view                   |
+| `/library`                         | Authenticated (redirects/prompts sign-in if anon) | Client SDK (Firestore rules enforced)          | Personal link library, instant search, filters, bulk actions      |
+| `/collections`                     | Authenticated                                     | Client SDK (Firestore rules enforced)          | Manage personal private & public collections                      |
+| `/collections/[id]`                | Owner (or public redirect)                        | Client SDK                                     | Edit collection metadata, manage links, publish/unpublish         |
+| `/signin`                          | Public                                            | Client Auth                                    | Google OAuth + Email Link sign-in & callback handler              |
+| `/settings`                        | Authenticated                                     | Client SDK                                     | Profile display name, theme preference, account summary           |
+| `/api/links/ingest`                | Authenticated + App Check                         | Server Route Handler                           | SSRF-safe metadata fetch + Storage icon upload + Firestore update |
+| `/api/links/[id]/refresh`          | Authenticated Owner + App Check                   | Server Route Handler                           | Manual re-fetch of metadata/icon with rate limit                  |
+| `/api/collections/[id]/visibility` | Authenticated Owner + App Check                   | Server Route Handler                           | Atomic slug uniqueness claim + link visibility sync               |
+| `/api/saves`                       | Authenticated + App Check                         | Server Route Handler                           | Save/unsave public link or clone public collection to library     |
+| `/api/health`                      | Public                                            | Server Route Handler                           | Health probe returning build/emulator readiness                   |
 
 ---
 
 ## 4. Technical & Product Risks & Mitigations
 
-| Risk | Severity | Mitigation |
-|---|---|---|
-| **SSRF via pasted URLs or redirects** (cloud metadata `169.254.169.254`, localhost, DNS rebinding, IPv4-mapped IPv6) | Critical | Custom DNS-resolving fetch agent verifying every resolved IP against private/reserved CIDR ranges before socket connection on every redirect hop; manual redirect loop (max 4); 5s timeout; 1MB byte cap. |
-| **Malicious SVG icon XSS** | High | Sanitize SVGs strictly (reject/strip `<script>`, `foreignObject`, `on*`, `javascript:`) or fallback to letter tile; validate binary image magic bytes; lock `storage.rules` against client writes to `icons/`. |
-| **Leaking private links or user PII via public queries** | Critical | Strict `users/{uid}` owner-only rule; non-PII `ownerDisplayName` denormalized on public collections; `links` rule requires `visibility == 'public'` or `ownerId == uid`; personal notes kept private. |
-| **Abuse / Fetch Endpoint Exhaustion** | High | Auth required + App Check verification + Firestore transactional per-user sliding-window rate limit (e.g., 20 fetches / min, 200 / day) in server-only `rateLimits/{uid}`. |
-| **Large client bundles / poor mobile Lighthouse** | Medium | Server Components for public shells; code-split drawers/dialogs; strict icon subset from `lucide-react`; `next/font/google` Inter with `display: swap`; reserved image/tile dimensions to guarantee CLS < 0.05. |
-| **Offline / flaky network mid-paste** | Medium | Detect `navigator.onLine` + Firestore offline persistence; optimistic card displays "Offline — queued for metadata fetch" with one-click retry when online. |
+| Risk                                                                                                                 | Severity | Mitigation                                                                                                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **SSRF via pasted URLs or redirects** (cloud metadata `169.254.169.254`, localhost, DNS rebinding, IPv4-mapped IPv6) | Critical | Custom DNS-resolving fetch agent verifying every resolved IP against private/reserved CIDR ranges before socket connection on every redirect hop; manual redirect loop (max 4); 5s timeout; 1MB byte cap.       |
+| **Malicious SVG icon XSS**                                                                                           | High     | Sanitize SVGs strictly (reject/strip `<script>`, `foreignObject`, `on*`, `javascript:`) or fallback to letter tile; validate binary image magic bytes; lock `storage.rules` against client writes to `icons/`.  |
+| **Leaking private links or user PII via public queries**                                                             | Critical | Strict `users/{uid}` owner-only rule; non-PII `ownerDisplayName` denormalized on public collections; `links` rule requires `visibility == 'public'` or `ownerId == uid`; personal notes kept private.           |
+| **Abuse / Fetch Endpoint Exhaustion**                                                                                | High     | Auth required + App Check verification + Firestore transactional per-user sliding-window rate limit (e.g., 20 fetches / min, 200 / day) in server-only `rateLimits/{uid}`.                                      |
+| **Large client bundles / poor mobile Lighthouse**                                                                    | Medium   | Server Components for public shells; code-split drawers/dialogs; strict icon subset from `lucide-react`; `next/font/google` Inter with `display: swap`; reserved image/tile dimensions to guarantee CLS < 0.05. |
+| **Offline / flaky network mid-paste**                                                                                | Medium   | Detect `navigator.onLine` + Firestore offline persistence; optimistic card displays "Offline — queued for metadata fetch" with one-click retry when online.                                                     |

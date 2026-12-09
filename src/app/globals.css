@@ -1,0 +1,162 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-canvas: #f7f8fa;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eef1f4;
+  --bg-scrim: rgba(17, 24, 39, 0.45);
+
+  --text-primary: #111827;
+  --text-secondary: #5b6472;
+  --text-muted: #64748b;
+
+  --accent-primary: #0e6b63;
+  --accent-hover: #0c5c55;
+  --accent-soft: #e6f4f2;
+  --accent-text-on-soft: #0b544e;
+  --on-accent: #ffffff;
+
+  --border-hairline: #e2e6ec;
+  --border-control: #6b7280;
+  --focus-ring: #0e6b63;
+
+  --status-success-fg: #047857;
+  --status-success-bg: #ecfdf5;
+  --status-warning-fg: #b45309;
+  --status-warning-bg: #fffbeb;
+  --status-danger-fg: #b42318;
+  --status-danger-bg: #fef3f2;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 9999px;
+
+  --shadow-card-hover: 0 4px 14px rgba(17, 24, 39, 0.06);
+  --shadow-overlay: 0 12px 32px rgba(17, 24, 39, 0.12);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --duration-press: 120ms;
+  --duration-ui: 180ms;
+  --duration-panel: 240ms;
+  --duration-carousel: 320ms;
+}
+
+.dark {
+  --bg-canvas: #0e1116;
+  --bg-surface: #161b22;
+  --bg-subtle: #1e2530;
+  --bg-scrim: rgba(0, 0, 0, 0.65);
+
+  --text-primary: #f3f4f6;
+  --text-secondary: #9ca3af;
+  --text-muted: #9ca3af;
+
+  --accent-primary: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-soft: #123835;
+  --accent-text-on-soft: #5eead4;
+  --on-accent: #091315;
+
+  --border-hairline: #2a313d;
+  --border-control: #636e7b;
+  --focus-ring: #2dd4bf;
+
+  --status-success-fg: #34d399;
+  --status-success-bg: #0d2b22;
+  --status-warning-fg: #fbbf24;
+  --status-warning-bg: #2e2208;
+  --status-danger-fg: #f87171;
+  --status-danger-bg: #361619;
+
+  --shadow-card-hover: 0 6px 18px rgba(0, 0, 0, 0.35);
+  --shadow-overlay: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-primary-text: var(--text-primary);
+  --color-secondary-text: var(--text-secondary);
+  --color-muted-text: var(--text-muted);
+  --color-accent: var(--accent-primary);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-text: var(--accent-text-on-soft);
+  --color-on-accent: var(--on-accent);
+  --color-hairline: var(--border-hairline);
+  --color-control-border: var(--border-control);
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family:
+    var(--font-inter),
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    sans-serif;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Global accessible focus ring */
+:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Tactile press feedback for interactive controls */
+.pressable {
+  transition:
+    transform var(--duration-press) var(--ease-out),
+    background-color var(--duration-ui) ease,
+    border-color var(--duration-ui) ease,
+    color var(--duration-ui) ease,
+    box-shadow var(--duration-ui) ease;
+}
+
+.pressable:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Hover lift only on fine-pointer devices */
+@media (hover: hover) and (pointer: fine) {
+  .card-interactive {
+    transition:
+      border-color var(--duration-ui) ease,
+      box-shadow var(--duration-ui) var(--ease-out),
+      transform var(--duration-ui) var(--ease-out);
+  }
+  .card-interactive:hover {
+    border-color: var(--border-control);
+    box-shadow: var(--shadow-card-hover);
+  }
+}
+
+/* Hide scrollbars cleanly for horizontal discovery rows while preserving scrollability */
+.shelf-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-hairline) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .pressable:active:not(:disabled) {
+    transform: none;
+  }
+}

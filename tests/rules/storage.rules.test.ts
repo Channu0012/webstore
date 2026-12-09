@@ -7,13 +7,13 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import { getBytes, listAll, ref, uploadString } from 'firebase/storage';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { after, before, beforeEach, describe, it } from 'node:test';
 
 const PROJECT_ID = 'demo-shelfmark';
 let testEnv: RulesTestEnvironment;
 
 describe('Cloud Storage Security Rules', () => {
-  beforeAll(async () => {
+  before(async () => {
     const storageRules = fs.readFileSync(path.resolve(process.cwd(), 'storage.rules'), 'utf8');
     testEnv = await initializeTestEnvironment({
       projectId: PROJECT_ID,
@@ -25,7 +25,7 @@ describe('Cloud Storage Security Rules', () => {
     });
   });
 
-  afterAll(async () => {
+  after(async () => {
     await testEnv.cleanup();
   });
 

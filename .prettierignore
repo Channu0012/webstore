@@ -1,0 +1,10 @@
+node_modules/
+.next/
+.next-e2e/
+coverage/
+playwright-report/
+test-results/
+package-lock.json
+*.log
+.firebase/
+.env.local

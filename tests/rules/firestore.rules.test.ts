@@ -19,7 +19,7 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { after, before, beforeEach, describe, it } from 'node:test';
 
 const PROJECT_ID = 'demo-shelfmark';
 const VALID_HASH = 'a'.repeat(64);
@@ -87,7 +87,7 @@ function makeValidCollection(ownerId: string, visibility: 'private' | 'public' =
 }
 
 describe('Firestore Security Rules', () => {
-  beforeAll(async () => {
+  before(async () => {
     const rules = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
     testEnv = await initializeTestEnvironment({
       projectId: PROJECT_ID,
@@ -99,7 +99,7 @@ describe('Firestore Security Rules', () => {
     });
   });
 
-  afterAll(async () => {
+  after(async () => {
     await testEnv.cleanup();
   });
 
@@ -218,9 +218,7 @@ describe('Firestore Security Rules', () => {
       await assertSucceeds(
         getDocs(query(collection(alice, 'links'), where('ownerId', '==', 'alice'))),
       );
-      await assertFails(
-        getDocs(query(collection(alice, 'links'), where('ownerId', '==', 'bob'))),
-      );
+      await assertFails(getDocs(query(collection(alice, 'links'), where('ownerId', '==', 'bob'))));
     });
 
     it('blocks spoofed server-only fields, invalid URLs, and oversized tag/collection arrays on links', async () => {

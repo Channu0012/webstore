@@ -30,7 +30,7 @@ export function ShelfmarkLogo({
         <rect x="12.5" y="10.5" width="7" height="2" rx="1" fill="var(--accent-primary)" />
       </svg>
       {showWordmark ? (
-        <span className="text-[16px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[18px]">
+        <span className="text-[16px] font-semibold tracking-[-0.02em] text-primary-text sm:text-[18px]">
           Shelfmark
         </span>
       ) : null}

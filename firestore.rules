@@ -164,11 +164,15 @@ service cloud.firestore {
           && (data.fetchedAt == null || data.fetchedAt is timestamp);
       }
 
-      allow read: if resource.data.visibility == 'public' || isOwner(resource.data.ownerId);
+      allow get: if (resource != null && (resource.data.visibility == 'public' || isOwner(resource.data.ownerId)))
+        || (resource == null && isSignedIn() && linkId.matches('^' + request.auth.uid + '_.*'));
+      allow list: if resource.data.visibility == 'public' || isOwner(resource.data.ownerId);
 
-      // Clients create optimistic pending links with no spoofed fetched metadata or saveCount
+      // Clients create optimistic pending links with no spoofed fetched metadata or saveCount;
+      // enforce owner-prefixed doc ID so users cannot squat on another user's deterministic ID.
       allow create: if isSignedIn()
         && request.resource.data.ownerId == request.auth.uid
+        && linkId.matches('^' + request.auth.uid + '_.*')
         && request.resource.data.saveCount == 0
         && request.resource.data.status == 'pending'
         && request.resource.data.iconUrl == null
@@ -179,11 +183,11 @@ service cloud.firestore {
         && validLinkFields(request.resource.data);
 
       // Owners can edit title/description/tags/category/collections/visibility or reset to pending for retry;
-      // server Admin SDK exclusively populates iconUrl, iconStoragePath, ogImageUrl, fetchedAt, status='ready', saveCount
+      // URL identity and server-fetched metadata / saveCount cannot be altered by clients.
       allow update: if isOwner(resource.data.ownerId)
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'ownerId', 'createdAt', 'urlHash', 'saveCount',
-          'iconUrl', 'iconStoragePath', 'ogImageUrl', 'fetchedAt'
+          'ownerId', 'createdAt', 'url', 'normalizedUrl', 'domain', 'urlHash',
+          'saveCount', 'iconUrl', 'iconStoragePath', 'ogImageUrl', 'fetchedAt'
         ])
         && (request.resource.data.status == resource.data.status || request.resource.data.status == 'pending')
         && validLinkFields(request.resource.data);
@@ -218,9 +222,11 @@ service cloud.firestore {
           && data.updatedAt is timestamp;
       }
 
-      allow read: if resource.data.visibility == 'public' || isOwner(resource.data.ownerId);
+      allow get: if (resource != null && (resource.data.visibility == 'public' || isOwner(resource.data.ownerId)))
+        || (resource == null && isSignedIn());
+      allow list: if resource.data.visibility == 'public' || isOwner(resource.data.ownerId);
 
-      // Clients cannot promote their own collection to featured or inflate saveCount
+      // Clients cannot promote their own collection to featured or saveCount
       allow create: if isSignedIn()
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.featured == false
@@ -252,7 +258,9 @@ service cloud.firestore {
           && data.createdAt is timestamp;
       }
 
-      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if (resource != null && isSignedIn() && resource.data.userId == request.auth.uid)
+        || (resource == null && isSignedIn() && saveId.matches('^' + request.auth.uid + '_.*'));
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
 
       allow create: if isSignedIn()
         && request.resource.data.userId == request.auth.uid
@@ -265,9 +273,24 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
+    // collectionSlugs/{slug} — atomic public slug lock (server Admin SDK writes only)
+    // -------------------------------------------------------------------------
+    match /collectionSlugs/{slug} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // -------------------------------------------------------------------------
     // rateLimits/{uid} — server-only via Firebase Admin SDK
     // -------------------------------------------------------------------------
     match /rateLimits/{uid} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // siteLogos/{domain} — server-resolved domain icon cache (Admin SDK only)
+    // -------------------------------------------------------------------------
+    match /siteLogos/{domain} {
       allow read, write: if false;
     }
 

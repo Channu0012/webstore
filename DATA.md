@@ -84,7 +84,12 @@ Tracks links and collections a user has saved from public discovery/collections 
 | `copiedDocId`   | `string \| null` | `null` or `1..128` chars         | Resulting user-owned link/collection ID |
 | `createdAt`     | `timestamp`      | immutable                        | Save timestamp                          |
 
-### 1.5 `rateLimits/{uid}` (Server-Only)
+### 1.5 `collectionSlugs/{slug}` (Public Read, Server-Only Writes)
+
+- `allow read: if true; allow write: if false;`
+- Atomically reserves unique public collection slugs inside `/api/collections/[id]/visibility` (and releases them on unpublish/delete/account deletion).
+
+### 1.6 `rateLimits/{uid}` (Server-Only)
 
 - Denied to all client reads and writes (`allow read, write: if false;`).
 - Accessed strictly by Firebase Admin SDK inside `/api/links/ingest` and `/api/links/[id]/refresh` to enforce sliding-window rate limits.
@@ -104,7 +109,10 @@ Tracks links and collections a user has saved from public discovery/collections 
 3. `links`: `visibility` ASC, `category` ASC, `saveCount` DESC (Category explore)
 4. `links`: `ownerId` ASC, `createdAt` DESC (User's recent & personal library)
 5. `links`: `collectionIds` ARRAY_CONTAINS, `visibility` ASC, `createdAt` DESC (Public collection links)
-6. `collections`: `visibility` ASC, `featured` ASC, `saveCount` DESC (Featured carousel)
-7. `collections`: `visibility` ASC, `slug` ASC (Public slug lookup)
-8. `collections`: `ownerId` ASC, `updatedAt` DESC (My collections list)
-9. `saves`: `userId` ASC, `createdAt` DESC (User's saved bookmarks)
+6. `links`: `collectionIds` ARRAY_CONTAINS, `ownerId` ASC, `createdAt` DESC (Owner collection workspace)
+7. `collections`: `visibility` ASC, `saveCount` DESC (Home & Explore public collections)
+8. `collections`: `visibility` ASC, `featured` ASC, `saveCount` DESC (Featured carousel)
+9. `collections`: `visibility` ASC, `slug` ASC (Public slug lookup)
+10. `collections`: `ownerId` ASC, `updatedAt` DESC (My collections list)
+11. `saves`: `userId` ASC, `createdAt` DESC (User's saved bookmarks)
+12. `saves`: `userId` ASC, `targetType` ASC, `createdAt` DESC (Filtered saved bookmarks)

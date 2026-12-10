@@ -1,12 +1,41 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { getPublicCollectionBySlug } from '@/lib/data/public-catalog';
-import { LinkCard } from '@/components/links/link-card';
-import { formatCompactCount } from '@/lib/utils';
+import { PublicCollectionClient } from '@/components/collections/public-collection-client';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const result = await getPublicCollectionBySlug(slug);
+  if (!result) {
+    return { title: 'Collection not found' };
+  }
+  const { collection, links } = result;
+  return {
+    title: collection.title,
+    description:
+      collection.description ||
+      `${collection.title} — curated by ${collection.ownerDisplayName} with ${links.length} links.`,
+    alternates: {
+      canonical: `/c/${encodeURIComponent(slug)}`,
+    },
+    openGraph: {
+      title: `${collection.title} — Shelfmark`,
+      description:
+        collection.description ||
+        `Curated by ${collection.ownerDisplayName} · ${links.length} links`,
+      url: `/c/${encodeURIComponent(slug)}`,
+    },
+  };
+}
 
 export default async function PublicCollectionPage({
   params,
@@ -20,39 +49,33 @@ export default async function PublicCollectionPage({
     notFound();
   }
 
-  const { collection, links } = result;
+  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: result.collection.title,
+    description: result.collection.description,
+    url: `${baseUrl}/c/${encodeURIComponent(slug)}`,
+    numberOfItems: result.links.length,
+  };
 
   return (
     <div className="space-y-6 pb-12">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+        }}
+      />
       <Link
         href="/"
-        className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+        className="inline-flex min-h-6 items-center gap-1.5 text-[14px] font-medium text-secondary-text hover:text-primary-text"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         Back to Discover
       </Link>
 
-      <header className="rounded-[var(--radius-lg)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8">
-        <span className="inline-flex items-center rounded-[var(--radius-pill)] bg-[var(--accent-soft)] px-3 py-1 text-[12px] font-semibold text-[var(--accent-text-on-soft)]">
-          Public collection
-        </span>
-        <h1 className="mt-3 text-[28px] leading-9 font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-          {collection.title}
-        </h1>
-        <p className="mt-2 max-w-[720px] text-[15px] leading-6 text-[var(--text-secondary)]">
-          {collection.description}
-        </p>
-        <p className="mt-4 text-[13px] font-medium text-[var(--text-muted)] tabular-nums">
-          Curated by {collection.ownerDisplayName} · {links.length} links ·{' '}
-          {formatCompactCount(collection.saveCount)} saves
-        </p>
-      </header>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-        {links.map((link) => (
-          <LinkCard key={link.id} link={link} />
-        ))}
-      </div>
+      <PublicCollectionClient collection={result.collection} links={result.links} />
     </div>
   );
 }

@@ -9,8 +9,8 @@
   --bg-scrim: rgba(17, 24, 39, 0.45);
 
   --text-primary: #111827;
-  --text-secondary: #5b6472;
-  --text-muted: #64748b;
+  --text-secondary: #475569;
+  --text-muted: #4b5563;
 
   --accent-primary: #0e6b63;
   --accent-hover: #0c5c55;
@@ -20,6 +20,7 @@
 
   --border-hairline: #e2e6ec;
   --border-control: #6b7280;
+  --border-strong: #6b7280;
   --focus-ring: #0e6b63;
 
   --status-success-fg: #047857;
@@ -29,13 +30,8 @@
   --status-danger-fg: #b42318;
   --status-danger-bg: #fef3f2;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-pill: 9999px;
-
-  --shadow-card-hover: 0 4px 14px rgba(17, 24, 39, 0.06);
-  --shadow-overlay: 0 12px 32px rgba(17, 24, 39, 0.12);
+  --elevation-card-hover: 0 4px 14px rgba(17, 24, 39, 0.06);
+  --elevation-overlay: 0 12px 32px rgba(17, 24, 39, 0.12);
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -63,6 +59,7 @@
 
   --border-hairline: #2a313d;
   --border-control: #636e7b;
+  --border-strong: #636e7b;
   --focus-ring: #2dd4bf;
 
   --status-success-fg: #34d399;
@@ -72,15 +69,17 @@
   --status-danger-fg: #f87171;
   --status-danger-bg: #361619;
 
-  --shadow-card-hover: 0 6px 18px rgba(0, 0, 0, 0.35);
-  --shadow-overlay: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --elevation-card-hover: 0 6px 18px rgba(0, 0, 0, 0.35);
+  --elevation-overlay: 0 16px 40px rgba(0, 0, 0, 0.55);
 }
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans:
+    var(--font-active, var(--font-inter)), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --color-canvas: var(--bg-canvas);
   --color-surface: var(--bg-surface);
   --color-subtle: var(--bg-subtle);
+  --color-scrim: var(--bg-scrim);
   --color-primary-text: var(--text-primary);
   --color-secondary-text: var(--text-secondary);
   --color-muted-text: var(--text-muted);
@@ -91,26 +90,58 @@
   --color-on-accent: var(--on-accent);
   --color-hairline: var(--border-hairline);
   --color-control-border: var(--border-control);
+  --color-strong-border: var(--border-strong);
+  --color-focus-ring: var(--focus-ring);
+  --color-status-success-fg: var(--status-success-fg);
+  --color-status-success-bg: var(--status-success-bg);
+  --color-status-warning-fg: var(--status-warning-fg);
+  --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-danger-fg: var(--status-danger-fg);
+  --color-status-danger-bg: var(--status-danger-bg);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-card: var(--elevation-card-hover);
+  --shadow-modal: var(--elevation-overlay);
+}
+
+html {
+  scroll-padding-top: 84px;
+  --font-active: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+html[data-font='serif'] {
+  --font-active: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, Cambria, serif;
+}
+
+html[data-font='mono'] {
+  --font-active:
+    ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
 }
 
 html,
 body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family:
-    var(--font-inter),
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: var(--font-active);
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
 
 /* Global accessible focus ring */
 :where(a, button, input, textarea, select, [tabindex]):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* Remove duplicate browser native cancel button on search inputs */
+input[type='search']::-webkit-search-cancel-button,
+input[type='search']::-webkit-search-decoration,
+input[type='search']::-webkit-search-results-button,
+input[type='search']::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 /* Tactile press feedback for interactive controls */
@@ -137,14 +168,23 @@ body {
   }
   .card-interactive:hover {
     border-color: var(--border-control);
-    box-shadow: var(--shadow-card-hover);
+    box-shadow: var(--elevation-card-hover);
   }
 }
 
-/* Hide scrollbars cleanly for horizontal discovery rows while preserving scrollability */
-.shelf-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-hairline) transparent;
+@keyframes shelfmark-slide-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-slide-enter {
+  animation: shelfmark-slide-enter var(--duration-carousel) var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {

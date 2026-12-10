@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -74,6 +75,21 @@ function resolveCommand(cmd, args) {
   return { bin: cmd, fullArgs: args, shell: process.platform === 'win32' };
 }
 
+function canConnectTcp(host, port, timeoutMs = 400) {
+  return new Promise((resolve) => {
+    const socket = net.createConnection({ host, port });
+    const done = (ok) => {
+      socket.removeAllListeners();
+      socket.destroy();
+      resolve(ok);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => done(true));
+    socket.once('timeout', () => done(false));
+    socket.once('error', () => done(false));
+  });
+}
+
 async function runSubCommand(cmd, args, env) {
   const resolved = resolveCommand(cmd, args);
   const child = spawn(resolved.bin, resolved.fullArgs, {
@@ -103,6 +119,7 @@ async function main() {
   let only = 'firestore,storage';
   let project = 'demo-shelfmark';
   let shouldSeed = false;
+  let shouldRebuild = false;
 
   const preArgs = args.slice(0, sepIndex);
   for (let i = 0; i < preArgs.length; i += 1) {
@@ -114,6 +131,8 @@ async function main() {
       i += 1;
     } else if (preArgs[i] === '--seed') {
       shouldSeed = true;
+    } else if (preArgs[i] === '--rebuild') {
+      shouldRebuild = true;
     }
   }
 
@@ -178,7 +197,16 @@ async function main() {
         const res = await fetch('http://127.0.0.1:4400/emulators');
         if (res.ok) {
           const data = await res.json();
-          if (requiredEmulators.every((name) => Boolean(data[name]))) break;
+          const hubReady = requiredEmulators.every((name) => Boolean(data[name]));
+          if (hubReady) {
+            const portsReady = await Promise.all(
+              requiredEmulators.map((name) => {
+                const info = data[name];
+                return canConnectTcp(info.host || '127.0.0.1', Number(info.port));
+              }),
+            );
+            if (portsReady.every(Boolean)) break;
+          }
         }
       } catch {
         // Emulator hub still starting
@@ -198,7 +226,7 @@ async function main() {
       } catch {
         hasValidBuild = false;
       }
-      if (!hasValidBuild) {
+      if (shouldRebuild || !hasValidBuild) {
         const buildCode = await runSubCommand('npx', ['next', 'build'], env);
         if (buildCode !== 0) {
           throw new Error(`Next.js build failed with exit code ${buildCode}`);

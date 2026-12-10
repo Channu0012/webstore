@@ -183,6 +183,8 @@ describe('Firestore Security Rules', () => {
       const anon = testEnv.unauthenticatedContext().firestore();
 
       const linkRef = doc(alice, 'links/alice_1');
+      await assertSucceeds(getDoc(doc(alice, 'links/alice_nonexistent')));
+      await assertFails(getDoc(doc(bob, 'links/alice_nonexistent')));
       await assertSucceeds(setDoc(linkRef, makeValidPendingLink('alice', 'private')));
       await assertSucceeds(getDoc(linkRef));
       await assertFails(getDoc(doc(bob, 'links/alice_1')));
@@ -224,21 +226,24 @@ describe('Firestore Security Rules', () => {
     it('blocks spoofed server-only fields, invalid URLs, and oversized tag/collection arrays on links', async () => {
       const alice = testEnv.authenticatedContext('alice').firestore();
 
+      // Cannot squat on another user's deterministic doc ID prefix
+      await assertFails(setDoc(doc(alice, 'links/bob_squat'), makeValidPendingLink('alice')));
+
       // Cannot spoof iconUrl or status='ready' or saveCount>0 on create
       await assertFails(
-        setDoc(doc(alice, 'links/bad_icon'), {
+        setDoc(doc(alice, 'links/alice_bad_icon'), {
           ...makeValidPendingLink('alice'),
           iconUrl: 'https://evil.example/pixel.png',
         }),
       );
       await assertFails(
-        setDoc(doc(alice, 'links/bad_status'), {
+        setDoc(doc(alice, 'links/alice_bad_status'), {
           ...makeValidPendingLink('alice'),
           status: 'ready',
         }),
       );
       await assertFails(
-        setDoc(doc(alice, 'links/bad_count'), {
+        setDoc(doc(alice, 'links/alice_bad_count'), {
           ...makeValidPendingLink('alice'),
           saveCount: 99,
         }),
@@ -246,7 +251,7 @@ describe('Firestore Security Rules', () => {
 
       // Cannot submit javascript: URL
       await assertFails(
-        setDoc(doc(alice, 'links/bad_scheme'), {
+        setDoc(doc(alice, 'links/alice_bad_scheme'), {
           ...makeValidPendingLink('alice'),
           url: 'javascript:alert(1)',
         }),
@@ -254,31 +259,31 @@ describe('Firestore Security Rules', () => {
 
       // Cannot exceed 10 tags or sneak non-string or empty string into tags
       await assertFails(
-        setDoc(doc(alice, 'links/bad_tags_len'), {
+        setDoc(doc(alice, 'links/alice_bad_tags_len'), {
           ...makeValidPendingLink('alice'),
           tags: Array.from({ length: 11 }, (_, i) => `tag${i}`),
         }),
       );
       await assertFails(
-        setDoc(doc(alice, 'links/bad_tag_type'), {
+        setDoc(doc(alice, 'links/alice_bad_tag_type'), {
           ...makeValidPendingLink('alice'),
           tags: ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 42],
         }),
       );
       await assertFails(
-        setDoc(doc(alice, 'links/bad_tag_empty'), {
+        setDoc(doc(alice, 'links/alice_bad_tag_empty'), {
           ...makeValidPendingLink('alice'),
           tags: ['ok', ''],
         }),
       );
       await assertFails(
-        setDoc(doc(alice, 'links/bad_tag_long'), {
+        setDoc(doc(alice, 'links/alice_bad_tag_long'), {
           ...makeValidPendingLink('alice'),
           tags: ['ok', 'x'.repeat(33)],
         }),
       );
       await assertFails(
-        setDoc(doc(alice, 'links/bad_col_type'), {
+        setDoc(doc(alice, 'links/alice_bad_col_type'), {
           ...makeValidPendingLink('alice'),
           collectionIds: [...Array.from({ length: 15 }, (_, i) => `c${i}`), 99],
         }),
@@ -294,9 +299,17 @@ describe('Firestore Security Rules', () => {
         }),
       );
 
-      // Cannot mutate immutable fields or saveCount on update
+      // Cannot mutate immutable fields, destination URL, or saveCount on update
       await assertFails(updateDoc(doc(alice, 'links/alice_ok'), { saveCount: 10 }));
       await assertFails(updateDoc(doc(alice, 'links/alice_ok'), { ownerId: 'bob' }));
+      await assertFails(
+        updateDoc(doc(alice, 'links/alice_ok'), { url: 'https://phishing.example/login' }),
+      );
+      await assertFails(
+        updateDoc(doc(alice, 'links/alice_ok'), {
+          normalizedUrl: 'https://phishing.example/login',
+        }),
+      );
       await assertFails(
         updateDoc(doc(alice, 'links/alice_ok'), { iconUrl: 'https://evil.example/a.png' }),
       );
@@ -368,11 +381,36 @@ describe('Firestore Security Rules', () => {
     });
   });
 
-  describe('rateLimits and unknown collections', () => {
-    it('denies all client reads and writes to rateLimits and arbitrary paths', async () => {
+  describe('collectionSlugs, rateLimits and unknown collections', () => {
+    it('allows public reads of collectionSlugs while denying all client writes', async () => {
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore(), 'collectionSlugs/frontend-eng'), {
+          collectionId: 'col_frontend_eng',
+          ownerId: 'alice',
+          updatedAt: NOW,
+        });
+      });
+
+      const anon = testEnv.unauthenticatedContext().firestore();
+      const alice = testEnv.authenticatedContext('alice').firestore();
+      await assertSucceeds(getDoc(doc(anon, 'collectionSlugs/frontend-eng')));
+      await assertFails(
+        setDoc(doc(alice, 'collectionSlugs/hijacked'), {
+          collectionId: 'col_1',
+          ownerId: 'alice',
+          updatedAt: NOW,
+        }),
+      );
+    });
+
+    it('denies all client reads and writes to rateLimits, siteLogos, and arbitrary paths', async () => {
       const alice = testEnv.authenticatedContext('alice').firestore();
       await assertFails(getDoc(doc(alice, 'rateLimits/alice')));
       await assertFails(setDoc(doc(alice, 'rateLimits/alice'), { count: 0 }));
+      await assertFails(getDoc(doc(alice, 'siteLogos/github.com')));
+      await assertFails(
+        setDoc(doc(alice, 'siteLogos/github.com'), { iconUrl: 'https://a.test/i.png' }),
+      );
       await assertFails(getDoc(doc(alice, 'secrets/config')));
       await assertFails(setDoc(doc(alice, 'secrets/config'), { ok: true }));
     });

@@ -453,6 +453,13 @@ export async function runSeed() {
       createdAt: ts,
       updatedAt: ts,
     });
+    if (col.visibility === 'public') {
+      await db.doc(`collectionSlugs/${col.slug}`).set({
+        collectionId: col.id,
+        ownerId: col.ownerId,
+        updatedAt: ts,
+      });
+    }
   }
 
   console.log(

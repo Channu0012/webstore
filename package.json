@@ -12,6 +12,7 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "seed": "tsx scripts/seed-emulator.ts",
+    "backfill:logos": "tsx scripts/backfill-logos.ts",
     "test:unit": "node scripts/run-tests.mjs tests/unit",
     "test:rules": "node scripts/with-emulators.mjs --only firestore,storage --project demo-shelfmark -- node scripts/run-tests.mjs tests/rules",
     "test:e2e": "node scripts/with-emulators.mjs --only auth,firestore,storage --project webstorehere --seed -- npx playwright test",
